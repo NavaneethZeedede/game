@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operation Sunshine</title>
+    <link rel="stylesheet" href="css/styles.css">
+    
+    <!-- Error Catcher Overlay -->
+    <script>
+        window.onerror = function(msg, url, line, col, error) {
+            const div = document.createElement('div');
+            div.style.position = 'absolute';
+            div.style.top = '0';
+            div.style.left = '0';
+            div.style.background = 'rgba(255,0,0,0.95)';
+            div.style.color = 'white';
+            div.style.padding = '20px';
+            div.style.zIndex = '99999';
+            div.style.fontFamily = 'monospace';
+            div.style.width = '100vw';
+            div.style.boxSizing = 'border-box';
+            div.style.fontSize = '14px';
+            div.innerHTML = '<b>JS RUNTIME ERROR:</b> ' + msg + '<br>at ' + url + ':' + line + ':' + col + '<br><br>Stack: ' + (error ? error.stack : 'N/A');
+            document.body.appendChild(div);
+            return false;
+        };
+        window.addEventListener('unhandledrejection', function(event) {
+            const div = document.createElement('div');
+            div.style.position = 'absolute';
+            div.style.top = '0';
+            div.style.left = '0';
+            div.style.background = 'rgba(255,0,0,0.95)';
+            div.style.color = 'white';
+            div.style.padding = '20px';
+            div.style.zIndex = '99999';
+            div.style.fontFamily = 'monospace';
+            div.style.width = '100vw';
+            div.style.boxSizing = 'border-box';
+            div.style.fontSize = '14px';
+            div.innerHTML = '<b>UNHANDLED PROMISE REJECTION:</b> ' + event.reason + '<br><br>Stack: ' + (event.reason && event.reason.stack ? event.reason.stack : 'N/A');
+            document.body.appendChild(div);
+        });
+    </script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Three.js (using r128 as it's very stable for simple usage without modules if preferred, but modules are better. I'll use import maps) -->
+    <!-- Import maps polyfill -->
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="game-container"></div>
+    <div id="vignette-overlay"></div>
+    <canvas id="speed-lines-canvas"></canvas>
+    
+    <div id="ui-layer">
+        <!-- Loading Screen -->
+        <div id="loading-screen" class="screen active">
+            <div class="loading-box">
+                <h1 class="glitch" data-text="LOADING SUNSHINE...">LOADING SUNSHINE...</h1>
+                <div class="progress-bar-container">
+                    <div id="progress-fill" class="progress-fill"></div>
+                </div>
+                <div class="loading-status" id="loading-status">CALIBRATING NEON SHADERS...</div>
+            </div>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="main-menu" class="screen hidden">
+            <h1 class="glitch" data-text="OPERATION SUNSHINE">OPERATION SUNSHINE</h1>
+            <button id="start-btn" class="cyber-btn">START MISSION</button>
+            <button id="graphics-btn" class="cyber-btn" style="margin-top: 15px; font-size: 14px; background: rgba(0, 255, 252, 0.1); border-color: rgba(0, 255, 252, 0.4);">GRAPHICS: HIGH</button>
+        </div>
+
+        <!-- HUD -->
+        <div id="hud" class="screen hidden">
+            <div id="minimap-container"></div>
+            <div id="hud-speed-indicator">0 km/h</div>
+            <div id="minimap-compass">N</div>
+            <div class="hud-top">
+                <div class="hud-left">
+                    <div class="health-bar-container">
+                        <div id="health-fill" class="health-fill"></div>
+                    </div>
+                    <div class="hud-stats-container">
+                        <div id="hud-money" class="hud-money">$0</div>
+                        <div id="hud-wanted" class="hud-wanted"></div>
+                        <div id="hud-crystals" class="hud-crystals">☀️ 0 / 15</div>
+                    </div>
+                </div>
+                <div id="mission-ui" class="mission-container">
+                    <h2 id="mission-title">Mission Title</h2>
+                    <p id="mission-objective">Objective goes here.</p>
+                </div>
+            </div>
+            
+            <div id="crosshair" class="crosshair">+</div>
+            
+            <div id="interaction-prompt" class="hidden">
+                <p>Press <kbd>E</kbd> to Interact</p>
+            </div>
+            
+            <div id="damage-overlay" class="hidden"></div>
+            
+            <!-- Death Screen Overlay -->
+            <div id="death-overlay" class="screen hidden overlay-bg black-bg" style="opacity: 0; pointer-events: none;">
+                <div class="death-box">
+                    <h1 class="glitch" id="death-title" data-text="WASTED" style="font-size: 80px; color: #ff0055; font-weight: 900; margin: 0; text-shadow: 0 0 20px #ff0055;">WASTED</h1>
+                    <p id="death-bill" style="font-size: 24px; color: #ffffff; margin-top: 15px; text-shadow: 0 0 10px rgba(255,255,255,0.5);">Hospital Bill: ₹100</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dialogue Screen -->
+        <div id="dialogue-screen" class="screen hidden overlay-bg">
+            <div class="dialogue-box">
+                <div class="dialogue-speaker" id="dialogue-speaker">Speaker Name</div>
+                <div class="dialogue-text" id="dialogue-text">"Dialogue lines."</div>
+                <div class="dialogue-prompt">Press <kbd>Space</kbd> to Continue / Accept</div>
+            </div>
+        </div>
+
+        <!-- Mission Complete / Failed -->
+        <div id="mission-screen" class="screen hidden overlay-bg">
+            <h2 id="mission-status-text">MISSION COMPLETE</h2>
+            <button id="next-mission-btn" class="cyber-btn">CONTINUE</button>
+            <button id="retry-mission-btn" class="cyber-btn hidden">RETRY</button>
+        </div>
+
+        <!-- Secret Ending -->
+        <div id="ending-screen" class="screen hidden black-bg">
+            <div id="ending-sequence" class="ending-content">
+                <p id="end-text-1" class="hidden terminal-text">SYSTEM RESTORING SUNSHINE...</p>
+                <p id="end-text-2" class="hidden terminal-text">Loading...</p>
+                <p id="end-text-3" class="hidden terminal-text success">CITY STATUS: RESTORED</p>
+                
+                <p id="end-text-4" class="hidden terminal-text">IDENTIFYING SOURCE OF SUNSHINE...</p>
+                
+                <h1 id="end-text-5" class="hidden glow-text gold">SPRING SUNSHINE ☀️</h1>
+                
+                <p id="end-text-6" class="hidden cinematic-text">"Some people don't realize how much light they bring into other people's lives."</p>
+                
+                <h1 id="end-text-7" class="hidden massive-text rainbow">HAPPY BIRTHDAY 🌼</h1>
+                
+                <div id="particles-container" class="hidden"></div>
+            </div>
+        </div>
+
+        <!-- Fullscreen Map Modal -->
+        <div id="map-modal" class="screen hidden overlay-bg">
+            <canvas id="fullscreen-map-canvas"></canvas>
+            <div id="map-close-prompt">Press M or click anywhere to close</div>
+        </div>
+
+        <!-- Character Customization Modal -->
+        <div id="customization-modal" class="screen hidden overlay-bg" style="pointer-events: auto;">
+            <div class="customization-box">
+                <h2>CHARACTER CUSTOMIZATION</h2>
+                <div class="customization-options">
+                    <div class="option-group">
+                        <label>HAIR COLOR</label>
+                        <div class="color-picker" id="hair-picker">
+                            <div class="color-box selected" data-color="0xffd700" style="background:#ffd700;"></div>
+                            <div class="color-box" data-color="0xff3355" style="background:#ff3355;"></div>
+                            <div class="color-box" data-color="0x33ff55" style="background:#33ff55;"></div>
+                            <div class="color-box" data-color="0x3355ff" style="background:#3355ff;"></div>
+                            <div class="color-box" data-color="0x111111" style="background:#111111;"></div>
+                        </div>
+                    </div>
+                    <div class="option-group">
+                        <label>JACKET COLOR</label>
+                        <div class="color-picker" id="jacket-picker">
+                            <div class="color-box selected" data-color="0x0f0f1d" style="background:#0f0f1d;"></div>
+                            <div class="color-box" data-color="0xdd4422" style="background:#dd4422;"></div>
+                            <div class="color-box" data-color="0x00fffc" style="background:#00fffc;"></div>
+                            <div class="color-box" data-color="0xff00ff" style="background:#ff00ff;"></div>
+                            <div class="color-box" data-color="0xffffff" style="background:#ffffff;"></div>
+                        </div>
+                    </div>
+                    <div class="option-group">
+                        <label>T-SHIRT COLOR</label>
+                        <div class="color-picker" id="tshirt-picker">
+                            <div class="color-box selected" data-color="0x151522" style="background:#151522;"></div>
+                            <div class="color-box" data-color="0xff5500" style="background:#ff5500;"></div>
+                            <div class="color-box" data-color="0x39ff14" style="background:#39ff14;"></div>
+                            <div class="color-box" data-color="0xffcc00" style="background:#ffcc00;"></div>
+                            <div class="color-box" data-color="0x333333" style="background:#333333;"></div>
+                        </div>
+                    </div>
+                </div>
+                <button id="close-customization-btn" class="cyber-btn" style="margin-top: 2rem;">APPLY & CLOSE</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
